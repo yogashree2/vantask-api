@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  cognitoId     String   @unique
+  email         String   @unique
+  firstName     String
+  lastName      String
+  role          String   @default("USER")
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  managedNodes     HierarchyNode[] @relation("Manager")
+  hierarchyNodes   HierarchyNode[] @relation("Employee")
+  createdTasks     Task[]          @relation("TaskCreator")
+  assignedTasks    Task[]          @relation("TaskAssignee")
+  projectMembers   ProjectMember[]
+  comments         Comment[]
+  auditLogs        AuditLog[]
+
+  @@map("users")
+}
+
+model HierarchyNode {
+  id          String   @id @default(uuid())
+  employeeId  String
+  managerId   String?
+  level       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  employee    User              @relation("Employee", fields: [employeeId], references: [id])
+  manager     User?             @relation("Manager", fields: [managerId], references: [id])
+  
+  @@unique([employeeId, managerId])
+  @@map("hierarchy_nodes")
+}
+
+model Task {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  status      String   @default("TODO")
+  priority    String   @default("MEDIUM")
+  dueDate     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  creatorId   String
+  assigneeId  String
+  projectId   String?
+
+  // Relations
+  creator     User      @relation("TaskCreator", fields: [creatorId], references: [id])
+  assignee    User      @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  project     Project?  @relation(fields: [projectId], references: [id])
+  comments    Comment[]
+  subtasks    Subtask[]
+  labels      TaskLabel[]
+
+  @@map("tasks")
+}
+
+model Project {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  tasks       Task[]
+  members     ProjectMember[]
+
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        String   @id @default(uuid())
+  projectId String
+  userId    String
+  role      String   @default("MEMBER")
+  createdAt DateTime @default(now())
+
+  // Relations
+  project   Project @relation(fields: [projectId], references: [id])
+  user      User    @relation(fields: [userId], references: [id])
+
+  @@unique([projectId, userId])
+  @@map("project_members")
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  taskId    String
+  userId    String
+  parentId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  task      Task    @relation(fields: [taskId], references: [id])
+  user      User    @relation(fields: [userId], references: [id])
+
+  @@map("comments")
+}
+
+model Subtask {
+  id          String   @id @default(uuid())
+  title       String
+  isCompleted Boolean  @default(false)
+  taskId      String
+  createdAt   DateTime @default(now())
+
+  // Relations
+  task        Task    @relation(fields: [taskId], references: [id])
+
+  @@map("subtasks")
+}
+
+model TaskLabel {
+  id        String   @id @default(uuid())
+  name      String
+  color     String
+  taskId    String
+  createdAt DateTime @default(now())
+
+  // Relations
+  task      Task    @relation(fields: [taskId], references: [id])
+
+  @@map("task_labels")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  entityType  String
+  entityId    String
+  action      String
+  oldValue    String?
+  newValue    String?
+  userId      String
+  createdAt   DateTime @default(now())
+
+  // Relations
+  user        User    @relation(fields: [userId], references: [id])
+
+  @@map("audit_logs")
+}
